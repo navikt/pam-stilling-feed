@@ -39,9 +39,9 @@ java {
     }
 }
 
-val javalinVersion = "7.2.4"
-val micrometerVersion = "1.17.2"
-val flywayVersion = "13.12.2"
+val javalinVersion = "7.3.0"
+val micrometerVersion = "1.18.0"
+val flywayVersion = "13.13.0"
 val jacksonVersion = "2.23.0"
 val kafkaVersion = "4.4.0"
 val lz4Version = "1.11.1"
@@ -51,12 +51,12 @@ dependencies {
     implementation("io.javalin:javalin")
     implementation("io.javalin:javalin-micrometer")
     implementation("io.micrometer:micrometer-registry-prometheus:$micrometerVersion")
-    implementation("io.opentelemetry.instrumentation:opentelemetry-instrumentation-api:2.33.1")
+    implementation("io.opentelemetry.instrumentation:opentelemetry-instrumentation-api:2.34.0")
 
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:$jacksonVersion")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:$jacksonVersion")
 
-    implementation("ch.qos.logback:logback-classic:1.6.7")
+    implementation("ch.qos.logback:logback-classic:1.6.8")
     implementation("net.logstash.logback:logstash-logback-encoder:9.0")
     implementation("com.auth0:java-jwt:4.6.2")
     implementation("org.flywaydb:flyway-database-postgresql:$flywayVersion")
