@@ -82,7 +82,7 @@ fun startApp(
         env["STILLING_URL_BASE"] ?: "https://arbeidsplassen.nav.no/stillinger/stilling")
     val feedController = FeedController(feedService, objectMapper)
     val naisController = NaisController(healthService, prometheusRegistry)
-    val kafkaListener = KafkaStillingListener(kafkaConsumer, feedService, healthService)
+    val kafkaListener = KafkaStillingListener(kafkaConsumer, feedService, leaderElector, healthService)
 
     feedService.fjernDIRFraFeed()
     tokenService.initPublicTokenHvisLeader()
@@ -111,7 +111,7 @@ fun startApp(
 
     if (env.variable("REKJOR_DETALJER_ENABLED").toBooleanStrict()) {
         val rekjørDetaljerKafkaConsumer = kafkaConfig.kafkaConsumer(env.variable("STILLING_INTERN_TOPIC"), env.variable("REKJOR_DETALJER_GROUP_ID"))
-        val stillingDetaljerListener = KafkaStillingDetaljerListener(rekjørDetaljerKafkaConsumer, feedService, healthService)
+        val stillingDetaljerListener = KafkaStillingDetaljerListener(rekjørDetaljerKafkaConsumer, feedService, leaderElector, healthService)
         stillingDetaljerListener.startListener()
     }
 
