@@ -35,13 +35,18 @@ class LeaderElector(private val electorPath: String) {
     }
 
     fun isLeader() : Boolean {
-        return hostname == getLeader()
+        try {
+            return hostname == getLeader()
+        } catch (e: Exception) {
+            LOG.error("Could not get leader from $electorPath", e)
+            return false
+        }
     }
 
     private fun getLeader() : String {
         if (electorPath == "NOLEADERELECTION")
             return hostname
-        if (leader.isBlank() || lastCalled.isBefore(LocalDateTime.now().minusMinutes(2))) {
+        if (leader.isBlank() || lastCalled.isBefore(LocalDateTime.now().minusMinutes(1))) {
             leader = mapper.readValue(URI.create(electorUri).toURL().readText(), Elector::class.java).name
             lastCalled = LocalDateTime.now()
         }
