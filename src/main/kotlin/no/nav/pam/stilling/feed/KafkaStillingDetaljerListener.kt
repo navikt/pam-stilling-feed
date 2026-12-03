@@ -15,6 +15,7 @@ import kotlin.concurrent.thread
 class KafkaStillingDetaljerListener(
     private val kafkaConsumer: KafkaConsumer<String?, ByteArray?>,
     private val feedService: FeedService,
+    private val leaderElector: LeaderElector,
     private val healthService: HealthService
 ) {
     companion object {
@@ -30,28 +31,41 @@ class KafkaStillingDetaljerListener(
         var records: ConsumerRecords<String?, ByteArray?>? = null
         val rollbackCounter = AtomicInteger(0)
         while (true) {
-            try {
-                records = kafkaConsumer.poll(Duration.ofSeconds(10))
-                if (records.count() > 0) {
-                    LOG.info("KafkaStillingDetaljerListener leste ${records.count()} rader. Keys: {}", records.mapNotNull { it.key() }.joinToString())
-                    handleRecords(records!!)
-                    kafkaConsumer.commitSync()
+            if (leaderElector.isLeader()) {
+                try {
+                    records = kafkaConsumer.poll(Duration.ofSeconds(10))
+                    if (records.count() > 0) {
+                        LOG.info(
+                            "KafkaStillingDetaljerListener leste ${records.count()} rader. Keys: {}",
+                            records.mapNotNull { it.key() }.joinToString()
+                        )
+                        handleRecords(records!!)
+                        kafkaConsumer.commitSync()
+                    }
+                } catch (e: AuthorizationException) {
+                    LOG.error(
+                        "KafkaStillingDetaljerListener - AuthorizationException i consumerloop, restarter app ${e.message}",
+                        e
+                    )
+                    healthService.addUnhealthyVote()
+                } catch (ke: KafkaException) {
+                    LOG.error("KafkaStillingDetaljerListener - KafkaException occurred in consumeLoop", ke)
+                    // Enten så ruller vi tilbake, eller så dreper vi appen - uvisst hva som er best strategi?
+                    // Rollback har potensiale for å sende svært mange meldinger til topicet på veldig kort tid
+                    // Har derfor lagt inn en grense på 10 rollback før appen omstartes. Det er fortsatt potensiale
+                    // for å publisere svært mange meldinger, men det går ikke like fort...
+                    if (ke.cause != null && ke.cause is AuthorizationException) healthService.addUnhealthyVote()
+                    else rollback(records!!, kafkaConsumer, rollbackCounter)
+                } catch (e: Exception) {
+                    // Catchall - impliserer at vi skal restarte app
+                    LOG.error(
+                        "KafkaStillingDetaljerListener - Uventet Exception i consumerloop, restarter app ${e.message}",
+                        e
+                    )
+                    healthService.addUnhealthyVote()
                 }
-            } catch (e: AuthorizationException) {
-                LOG.error("KafkaStillingDetaljerListener - AuthorizationException i consumerloop, restarter app ${e.message}", e)
-                healthService.addUnhealthyVote()
-            } catch (ke: KafkaException) {
-                LOG.error("KafkaStillingDetaljerListener - KafkaException occurred in consumeLoop", ke)
-                // Enten så ruller vi tilbake, eller så dreper vi appen - uvisst hva som er best strategi?
-                // Rollback har potensiale for å sende svært mange meldinger til topicet på veldig kort tid
-                // Har derfor lagt inn en grense på 10 rollback før appen omstartes. Det er fortsatt potensiale
-                // for å publisere svært mange meldinger, men det går ikke like fort...
-                if (ke.cause != null && ke.cause is AuthorizationException) healthService.addUnhealthyVote()
-                else rollback(records!!, kafkaConsumer, rollbackCounter)
-            } catch (e: Exception) {
-                // Catchall - impliserer at vi skal restarte app
-                LOG.error("KafkaStillingDetaljerListener - Uventet Exception i consumerloop, restarter app ${e.message}", e)
-                healthService.addUnhealthyVote()
+            } else {
+                Thread.sleep(1000)
             }
         }
     }
