@@ -41,8 +41,8 @@ java {
 
 val javalinVersion = "7.3.0"
 val micrometerVersion = "1.18.0"
-val flywayVersion = "13.13.0"
-val jacksonVersion = "2.23.0"
+val flywayVersion = "13.14.0"
+val jacksonVersion = "2.23.1"
 val kafkaVersion = "4.4.0"
 val lz4Version = "1.11.1"
 dependencies {
